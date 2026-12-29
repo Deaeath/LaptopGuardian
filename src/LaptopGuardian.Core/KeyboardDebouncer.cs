@@ -12,8 +12,10 @@ namespace LaptopGuardian.Core;
 /// A failing contact does worse: it closes for a few milliseconds, opens, and closes again 40 to 90 ms later,
 /// two or three times in one press (measured on a T key, 2026-12-28: contacts of 2 to 19 ms, gaps up to 88 ms).
 /// No finger holds a key that briefly, so a contact shorter than <see cref="ShortContactMs"/> marks the key as
-/// chattering, and while it chatters a new contact within <see cref="ChatterGapMs"/> of the last break is the
-/// same press. A press that goes through and is held longer than that ends it.
+/// failing for <see cref="FailingForMs"/>, and while it is failing a new contact within <see cref="ChatterGapMs"/>
+/// of the last break is the same press. It stays marked through a press of normal length, because a failing key
+/// also bounces after one (43 ms, then 3 ms more 62 ms later, the same day). Real presses of that key were never
+/// closer than 152 ms; bounces never further than 93 ms. A healthy key is never marked.
 ///
 /// The hook runs on its own thread with its own message loop. Windows silently removes a low-level hook
 /// whose thread is too busy to answer in time, so it must never share a thread with the user interface.
@@ -50,7 +52,8 @@ public sealed class KeyboardDebouncer : IDisposable
     readonly bool[] _hasLastUp = new bool[256];
     readonly uint[] _downAt = new uint[256];      // when the current contact closed, swallowed or not
     readonly uint[] _lastBreak = new uint[256];   // when the last contact opened, swallowed or not
-    readonly bool[] _chattering = new bool[256];
+    readonly uint[] _lastShort = new uint[256];   // the last contact too short for a finger
+    readonly bool[] _hasShort = new bool[256];
     readonly bool[] _isDown = new bool[256];
     readonly bool[] _suppressed = new bool[256];
     readonly int[] _perKey = new int[256];
@@ -59,6 +62,7 @@ public sealed class KeyboardDebouncer : IDisposable
     public int ThresholdMs { get; set; } = 50;
     public const int ShortContactMs = 25;
     public int ChatterGapMs => Math.Max(100, ThresholdMs);
+    public const int FailingForMs = 10 * 60 * 1000;
     public bool Enabled { get; set; } = true;
     public int SuppressedCount => Volatile.Read(ref _count);
     public bool Running => _hook != IntPtr.Zero;
@@ -145,7 +149,8 @@ public sealed class KeyboardDebouncer : IDisposable
             _isDown[vk] = true;
             _downAt[vk] = time;
             bool bounce = _hasLastUp[vk] && unchecked(time - _lastUp[vk]) < (uint)ThresholdMs;
-            bool chatter = _chattering[vk] && unchecked(time - _lastBreak[vk]) < (uint)ChatterGapMs;
+            bool failing = _hasShort[vk] && unchecked(time - _lastShort[vk]) < (uint)FailingForMs;
+            bool chatter = failing && unchecked(time - _lastBreak[vk]) < (uint)ChatterGapMs;
             if (Enabled && (bounce || chatter))
             {
                 _suppressed[vk] = true;
@@ -159,17 +164,14 @@ public sealed class KeyboardDebouncer : IDisposable
 
         _isDown[vk] = false;
         _lastBreak[vk] = time;
-        // A contact too short for a finger means the switch is failing. Only a press that went through can end that:
-        // a failing contact also closes for 30 or 47 ms in the middle of a press, and must not end it there.
-        bool shortContact = unchecked(time - _downAt[vk]) < ShortContactMs;
+        // A contact too short for a finger means the switch is failing, whether that contact went through or not.
+        if (unchecked(time - _downAt[vk]) < ShortContactMs) { _lastShort[vk] = time; _hasShort[vk] = true; }
         if (_suppressed[vk])
         {
             // Swallow the release of a swallowed press. Keep _lastUp at the original release so a run of bounces all measure from it.
             _suppressed[vk] = false;
-            _chattering[vk] |= shortContact;
             return true;
         }
-        _chattering[vk] = shortContact;
         _lastUp[vk] = time;
         _hasLastUp[vk] = true;
         return false;

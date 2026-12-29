@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.2
+
+### Fixed
+- **A failing key could still type twice after a press of normal length.** 2.4.1 forgot a key was failing as soon as one press was held long enough to pass for a finger, but a failing key bounces after those too: held 43 ms, then closed again for 3 ms, 62 ms later. A key now stays marked as failing for 10 minutes after its last contact that was too short for a finger. On the laptop this was built for, that key's real presses were never closer together than 152 ms, and its bounces never further apart than 93 ms. Keys that have not failed are not affected.
+
 ## 2.4.1
 
 ### Fixed

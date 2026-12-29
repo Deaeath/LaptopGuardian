@@ -72,6 +72,25 @@ public class KeyboardTests
     }
 
     [Fact]
+    public void A_failing_key_stays_failing_through_a_press_of_normal_length()
+    {
+        // Recorded with 2.4.1 running, 2026-12-28 20:10: three real T presses. The last was held 43 ms, long enough
+        // to pass for a finger, and 62 ms later the contact closed again for 3 ms; 2.4.1 typed that as a second T.
+        var k = new KeyboardDebouncer();
+        Assert.Equal(3, Typed(k, T, "d227917 u227925 d230155 u230161 d230254 u230260 d230304 u230373 " +
+                                    "d232341 u232384 d232446 u232449"));
+    }
+
+    [Fact]
+    public void A_key_marked_failing_is_let_go_after_ten_minutes()
+    {
+        var k = new KeyboardDebouncer();
+        Assert.Equal(1, Typed(k, T, "d1000 u1008 d1060 u1070"));                         // marked failing
+        uint later = 1070 + KeyboardDebouncer.FailingForMs + 1;
+        Assert.Equal(2, Typed(k, T, $"d{later} u{later + 43} d{later + 105} u{later + 180}")); // 62 ms apart, healthy again
+    }
+
+    [Fact]
     public void Healthy_keys_and_quick_double_letters_still_type()
     {
         var k = new KeyboardDebouncer();
