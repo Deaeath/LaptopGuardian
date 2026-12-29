@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.1
+
+### Fixed
+- **A failing key still typed its letter twice.** The filter caught a second press that came within 50 ms, but a failing contact does something else: it closes for a few milliseconds, opens, and closes again 40 to 90 ms later, two or three times in one press. A contact too short for a finger (under 25 ms) now marks the key as failing, and any contact within the next 100 ms is the same press. On the laptop this was built for, the T key did this on almost every press, and seven presses in ten came out as two T's.
+- The Keyboard page says which keys the filter blocks most. A few keys far ahead of the rest are failing switches, or one failing line inside the keyboard.
+
 ## 2.4.0
 
 **For laptops that switch themselves off from heat.**

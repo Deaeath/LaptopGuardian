@@ -708,8 +708,17 @@ public sealed class MainViewModel : Observable
 
     public string KeyboardStats => _g.Settings.KeyboardFilter
         ? (_g.KeyboardError != null ? "The filter could not start: " + _g.KeyboardError
-            : $"{Fmt.Plural(_g.Keyboard.SuppressedCount, "repeated key press", "repeated key presses")} blocked since LaptopGuardian started.")
+            : $"{Fmt.Plural(_g.Keyboard.SuppressedCount, "repeated key press", "repeated key presses")} blocked since LaptopGuardian started.{KeysThatRepeat()}")
         : "The filter is off. Every key press goes through.";
+
+    // Which keys repeat says which switches are failing: a few keys far ahead of the rest is a worn or failing part, not a habit.
+    string KeysThatRepeat()
+    {
+        var keys = _g.Keyboard.SuppressedByKey();
+        if (keys.Count == 0) return "";
+        var top = keys.Take(6).Select(k => $"{KeyboardDebouncer.KeyName(k.Vk)} {k.Count}");
+        return $" Most from: {string.Join(", ", top)}.";
+    }
 
     void SaveAndApply()
     {
